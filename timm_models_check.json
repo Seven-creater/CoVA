@@ -1,0 +1,13 @@
+{
+  "version": "0.4.5",
+  "deit": [
+    "vit_deit_base_distilled_patch16_224",
+    "vit_deit_base_distilled_patch16_384",
+    "vit_deit_base_patch16_224",
+    "vit_deit_base_patch16_384",
+    "vit_deit_small_distilled_patch16_224",
+    "vit_deit_small_patch16_224",
+    "vit_deit_tiny_distilled_patch16_224",
+    "vit_deit_tiny_patch16_224"
+  ]
+}

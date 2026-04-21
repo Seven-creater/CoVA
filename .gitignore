@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+ckpts/
+dataset/
+tmp_audiocaps_builder_smoke/
+
+*.pt
+*.bin
+*.ckpt
+*.log
+nohup.out
