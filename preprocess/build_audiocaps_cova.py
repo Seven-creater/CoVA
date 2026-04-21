@@ -75,13 +75,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--omni_model_path", type=str, default=DEFAULT_OMNI_MODEL)
     parser.add_argument("--yt_dlp_bin", type=str, default="yt-dlp")
     parser.add_argument("--ffmpeg_bin", type=str, default="ffmpeg")
+    parser.add_argument("--source_video_dir", type=str, default="")
     parser.add_argument("--clip_duration", type=float, default=10.0)
+    parser.add_argument("--download_timeout", type=int, default=300)
     parser.add_argument("--limit_per_split", type=int, default=0)
     parser.add_argument("--top_k", type=int, default=20)
     parser.add_argument("--min_gallery_size", type=int, default=1000)
     parser.add_argument("--max_new_tokens", type=int, default=196)
     parser.add_argument("--cookies", type=str, default="")
     parser.add_argument("--cookies_from_browser", type=str, default="")
+    parser.add_argument("--no_download", action="store_true")
     parser.add_argument("--mock_models", action="store_true")
     parser.add_argument("--validate_only", action="store_true")
     parser.add_argument("--verbose", action="store_true")
@@ -191,8 +194,11 @@ def load_split_records(csv_path: Path, split: str, clip_duration: float, limit: 
     return records
 
 
-def run_command(command: Sequence[str], desc: str) -> None:
-    result = subprocess.run(command, capture_output=True, text=True)
+def run_command(command: Sequence[str], desc: str, timeout: Optional[int] = None) -> None:
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"{desc} timed out after {timeout}s") from exc
     if result.returncode != 0:
         stderr = result.stderr.strip() or result.stdout.strip()
         raise RuntimeError(f"{desc} failed: {stderr[:1200]}")
@@ -507,9 +513,22 @@ class MediaBuilder:
         self.video_dir = output_root / "video_3fps"
         self.wav_dir = output_root / "wav"
         self.cache_dir = output_root / "_cache" / "source_videos"
+        self.source_video_dirs = []
+        if args.source_video_dir:
+            self.source_video_dirs.append(Path(args.source_video_dir).expanduser())
+        self.source_video_dirs.append(self.cache_dir)
         self.video_dir.mkdir(parents=True, exist_ok=True)
         self.wav_dir.mkdir(parents=True, exist_ok=True)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
+
+    def _find_source_video(self, youtube_id: str) -> Optional[Path]:
+        for source_dir in self.source_video_dirs:
+            if not source_dir.exists():
+                continue
+            source_video = find_downloaded_source(source_dir, youtube_id)
+            if source_video is not None:
+                return source_video
+        return None
 
     def prepare_assets(self, record: ClipRecord) -> Optional[ClipAssets]:
         video_path = self.video_dir / f"{record.clip_id}.mp4"
@@ -526,8 +545,12 @@ class MediaBuilder:
             except Exception:
                 LOGGER.warning("Rebuilding invalid cached media for %s", record.clip_id)
 
-        source_video = find_downloaded_source(self.cache_dir, record.youtube_id)
+        source_video = self._find_source_video(record.youtube_id)
         if source_video is None:
+            if self.args.no_download:
+                self.summary["source_video_missing"] += 1
+                LOGGER.warning("Source video missing for %s and download is disabled", record.clip_id)
+                return None
             try:
                 source_video = self._download_source_video(record.youtube_id)
             except Exception as exc:
@@ -582,7 +605,7 @@ class MediaBuilder:
         if self.args.cookies_from_browser:
             command.extend(["--cookies-from-browser", self.args.cookies_from_browser])
         command.append(url)
-        run_command(command, f"yt-dlp download for {youtube_id}")
+        run_command(command, f"yt-dlp download for {youtube_id}", timeout=self.args.download_timeout)
         downloaded = find_downloaded_source(self.cache_dir, youtube_id)
         if downloaded is None:
             raise FileNotFoundError(f"yt-dlp did not create a file for {youtube_id}")

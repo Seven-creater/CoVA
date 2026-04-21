@@ -91,6 +91,20 @@ Qwen2.5-Omni-7B:        /data02/pretrained_model/cvr_learn/cvr_model/03_audio_vl
 
 The builder expects `yt-dlp` and `ffmpeg` to be available on the server. If a source clip cannot be downloaded, trimmed, decoded, or annotated, it is skipped and recorded in `build_summary.json`.
 
+If the server cannot access YouTube, pre-download the source videos on another machine and place them in a directory with filenames like `{youtube_id}.mp4`, `{youtube_id}.mkv`, or `{youtube_id}.webm`. Then run the builder with:
+
+```bash
+SOURCE_VIDEO_DIR=/path/to/predownloaded/source_videos \
+NO_DOWNLOAD=1 \
+TRAIN_CSV=/path/to/train.csv \
+VAL_CSV=/path/to/val.csv \
+TEST_CSV=/path/to/test.csv \
+OUTPUT_ROOT=./dataset/audiocaps_cova \
+sh run_build_audiocaps_cova.sh
+```
+
+You can also pre-place already trimmed clips under `OUTPUT_ROOT/video_3fps/{clip_id}.mp4` and `OUTPUT_ROOT/wav/{clip_id}.wav`; the builder will reuse valid cached clip media.
+
 Training on the generated dataset:
 
 ```bash

@@ -12,6 +12,9 @@ OMNI_MODEL_PATH=${OMNI_MODEL_PATH:-/data02/pretrained_model/cvr_learn/cvr_model/
 
 YT_DLP_BIN=${YT_DLP_BIN:-yt-dlp}
 FFMPEG_BIN=${FFMPEG_BIN:-ffmpeg}
+SOURCE_VIDEO_DIR=${SOURCE_VIDEO_DIR:-}
+DOWNLOAD_TIMEOUT=${DOWNLOAD_TIMEOUT:-300}
+NO_DOWNLOAD=${NO_DOWNLOAD:-0}
 LIMIT_PER_SPLIT=${LIMIT_PER_SPLIT:-0}
 TOP_K=${TOP_K:-20}
 MIN_GALLERY_SIZE=${MIN_GALLERY_SIZE:-1000}
@@ -30,11 +33,20 @@ CMD=(
   --omni_model_path "${OMNI_MODEL_PATH}"
   --yt_dlp_bin "${YT_DLP_BIN}"
   --ffmpeg_bin "${FFMPEG_BIN}"
+  --download_timeout "${DOWNLOAD_TIMEOUT}"
   --limit_per_split "${LIMIT_PER_SPLIT}"
   --top_k "${TOP_K}"
   --min_gallery_size "${MIN_GALLERY_SIZE}"
   --max_new_tokens "${MAX_NEW_TOKENS}"
 )
+
+if [[ -n "${SOURCE_VIDEO_DIR}" ]]; then
+  CMD+=(--source_video_dir "${SOURCE_VIDEO_DIR}")
+fi
+
+if [[ "${NO_DOWNLOAD}" == "1" ]]; then
+  CMD+=(--no_download)
+fi
 
 if [[ -n "${COOKIES}" ]]; then
   CMD+=(--cookies "${COOKIES}")
